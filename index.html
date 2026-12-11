@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小小田园 · 种田养护</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --ink: #294334;
+      --muted: #718477;
+      --cream: #fbf8ed;
+      --green: #5c9a61;
+      --green-dark: #397447;
+      --soil: #9b704b;
+      --soil-dark: #785237;
+      --line: #e7e6d8;
+      --gold: #e9b84e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--ink);
+      font-family: ui-rounded, "SF Pro Rounded", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(ellipse at 15% 15%, rgba(255,255,255,.7), transparent 32%),
+        linear-gradient(135deg, #dcebd2, #f4edcf 55%, #e7efdc);
+    }
+    .game {
+      width: min(100%, 760px);
+      padding: clamp(20px, 4vw, 36px);
+      border: 1px solid rgba(91, 120, 79, .16);
+      border-radius: 28px;
+      background: rgba(255, 253, 244, .94);
+      box-shadow: 0 22px 60px rgba(61, 91, 59, .16);
+    }
+    header { text-align: center; margin-bottom: 22px; }
+    .activity-header { text-align: center; }
+    .farm-sign { display: inline-block; margin: 0 auto 9px; padding: 9px 22px; border: 1px solid rgba(116, 151, 100, .24); border-radius: 999px; color: #47734a; background: linear-gradient(135deg, #f4f8e9, #eaf2df); box-shadow: 0 4px 12px rgba(77, 111, 70, .08), inset 0 1px 0 rgba(255,255,255,.9); font-size: 18px; font-weight: 900; letter-spacing: .04em; }
+    .farm-activity {
+      margin-top: 14px;
+      margin-bottom: 12px;
+      padding: 15px 18px 12px;
+      border: 0;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #fbfaf1, #f4f6e9);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+    }
+    .farm-activity .activity-heading { margin-bottom: 7px; font-size: 14px; }
+    .farm-activity .activity-item { padding: 7px 3px; font-size: 13px; }
+    .farm-activity .activity-empty { padding: 13px 3px 9px; font-size: 13px; }
+    .activity-header .player-pill { margin-top: 2px; }
+    .eyebrow {
+      color: var(--green-dark);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .18em;
+    }
+    h1 { margin: 8px 0 6px; font-size: clamp(28px, 5vw, 40px); }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 22px 0;
+    }
+    .stat {
+      padding: 12px 8px;
+      text-align: center;
+      border-radius: 16px;
+      background: #f1f4e8;
+    }
+    .stat strong { display: block; font-size: 23px; color: var(--green-dark); }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .field-wrap {
+      padding: clamp(12px, 3vw, 22px);
+      border-radius: 22px;
+      background: #e8efd9;
+      border: 1px solid #d7e3c9;
+    }
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 2px 14px;
+      font-size: 13px;
+      color: #617b5e;
+      font-weight: 700;
+    }
+    .field {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 2vw, 14px);
+      max-width: 540px;
+      margin: auto;
+    }
+    .plot {
+      min-width: 0;
+      min-height: 0;
+      aspect-ratio: 1 / 1;
+      height: auto;
+      padding: clamp(7px, 1.5vw, 12px) clamp(5px, 1vw, 9px);
+      border: 2px solid rgba(91, 59, 35, .13);
+      border-radius: 20px;
+      background: linear-gradient(145deg, #b8875c, var(--soil));
+      color: #fff9e9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(2px, .55vw, 5px);
+      overflow: hidden;
+      box-shadow: inset 0 -5px 0 rgba(80, 49, 27, .12), 0 4px 0 #805b3d;
+      transition: filter .15s, box-shadow .15s;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .plot:hover { filter: brightness(1.06); }
+    .plot.owned-by-me { border-color: #f4df91; box-shadow: inset 0 -5px 0 rgba(80,49,27,.12), 0 4px 0 #805b3d, 0 0 0 2px rgba(244,223,145,.28); }
+    .plot.owned-by-other { border-color: rgba(255,255,255,.28); }
+    .owner-tag {
+      position: absolute; top: 5px; right: 5px; z-index: 1;
+      max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 3px 6px; border-radius: 999px;
+      color: #5c633d; background: #fff1b9;
+      font-size: clamp(8px, 1.2vw, 10px); font-weight: 900; line-height: 1.2;
+      box-shadow: 0 1px 4px rgba(65,48,20,.12);
+    }
+    .claim-quota { color: #71815f; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .plot:focus-visible, button:focus-visible { outline: 3px solid #e8b94e; outline-offset: 3px; }
+    .plot .emoji { flex: 0 0 auto; font-size: clamp(25px, 4.6vw, 39px); line-height: 1; }
+    .plot .name { flex: 0 0 auto; font-size: clamp(10px, 1.7vw, 13px); font-weight: 800; white-space: nowrap; }
+    .plot .state {
+      flex: 0 0 auto;
+      max-width: 100%;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.18);
+      font-size: clamp(9px, 1.45vw, 11px);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .plot.seeded { background: linear-gradient(145deg, #a87950, #8d603f); }
+    .plot.ready { background: linear-gradient(145deg, #8ab66d, #639653); border-color: #77a85e; }
+    .plot.empty { background: linear-gradient(145deg, #b8875c, var(--soil)); }
+    .plot .progress {
+      width: 100%;
+      min-height: 0;
+      flex: 0 1 auto;
+      color: #fff8e8;
+      font-size: clamp(9px, 1.45vw, 11px);
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+    .plot .water-track {
+      width: 92%;
+      height: 6px;
+      flex: 0 0 6px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255,255,255,.28);
+    }
+    .plot .water-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #d5edaa, #f8f0b2);
+      transition: width .25s ease;
+    }
+    /* 操作提示直接融入农田卡片，不再使用嵌套胶囊底框 */
+    .plot .action-hint {
+      width: 100%;
+      min-height: 0;
+      flex: 0 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      color: #fff8e8;
+      background: transparent;
+      box-shadow: none;
+      font-size: clamp(9px, 1.5vw, 12px);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+    .plot.ready .action-hint { color: #f5ffe9; background: transparent; }
+    .plot.empty .action-hint { color: #fff8e8; background: transparent; }
+    .plot.waiting .action-hint { color: #f4f6df; background: transparent; }
+    .plot.bounce { animation: plotBounce .38s cubic-bezier(0.25, 1.5, 0.5, 1) both; }
+    @keyframes plotBounce {
+      0% { transform: scale(1) rotate(0deg); }
+      22% { transform: scale(.92) rotate(-1.2deg); }
+      48% { transform: scale(1.025) rotate(1deg); }
+      70% { transform: scale(.99) rotate(-.35deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .plot.bounce { animation-duration: .01ms; }
+    }
+
+
+    .player-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 12px;
+      padding: 6px 13px;
+      border: 1px solid #e2e9d8;
+      border-radius: 999px;
+      color: #6e8267;
+      background: #f2f5e9;
+      font-size: 12px;
+    }
+    .player-pill strong { color: #456b48; font-weight: 800; }
+    .farm-activity {
+      margin-top: 16px;
+      padding: 13px 15px 10px;
+      border: 1px solid #e5e9d9;
+      border-radius: 16px;
+      background: #fbfaf1;
+    }
+    .activity-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      color: #587452;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .activity-heading-right { display: inline-flex; align-items: center; gap: 9px; }
+    .activity-caption { color: #a0a58f; font-size: 10px; font-weight: 500; }
+    .view-all-logs {
+      padding: 3px 0;
+      border: 0;
+      color: #73936a;
+      background: transparent;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .view-all-logs:hover { color: #456d49; text-decoration: underline; }
+    .activity-feed { list-style: none; margin: 0; padding: 0; }
+    .activity-item {
+      padding: 8px 3px;
+      border-top: 1px solid #eeefe5;
+      color: #71806b;
+      font-size: 12px;
+      line-height: 1.45;
+      animation: activityIn .32s ease both;
+      overflow-wrap: anywhere;
+    }
+    .activity-item:first-child { border-top: 0; }
+    .activity-time { color: #9ba28d; font-variant-numeric: tabular-nums; }
+    .activity-nickname { color: #54734e; font-weight: 800; }
+    .activity-action { color: #65745d; }
+    .activity-empty {
+      padding: 11px 3px 5px;
+      color: #a0a58f;
+      font-size: 12px;
+      text-align: center;
+    }
+    @keyframes activityIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .nickname-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(42, 59, 43, .42);
+      backdrop-filter: blur(7px);
+    }
+    .nickname-overlay[aria-hidden="true"] { display: none; }
+    .nickname-dialog {
+      width: min(100%, 390px);
+      padding: 29px 25px 23px;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 25px;
+      background: #fffdf4;
+      box-shadow: 0 24px 70px rgba(39, 61, 39, .24);
+      text-align: center;
+      animation: dialogPop .3s ease both;
+    }
+    @keyframes dialogPop {
+      from { opacity: 0; transform: translateY(12px) scale(.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .nickname-illustration { margin-bottom: 12px; font-size: 31px; letter-spacing: 5px; }
+    .nickname-kicker { color: #91a27f; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+    .nickname-dialog h2 { margin: 9px 0 7px; color: #3e6144; font-size: 22px; }
+    .nickname-dialog p { margin: 0 0 20px; color: #8b9680; font-size: 12px; line-height: 1.7; }
+    .nickname-label { display: block; margin-bottom: 7px; color: #617b5e; font-size: 12px; font-weight: 800; text-align: left; }
+    #nickname-input {
+      width: 100%;
+      height: 45px;
+      padding: 0 13px;
+      border: 1px solid #dfe7d5;
+      border-radius: 12px;
+      outline: none;
+      color: #405e43;
+      background: #f8faF2;
+      font: inherit;
+      font-size: 14px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    #nickname-input:focus { border-color: #91b083; box-shadow: 0 0 0 3px rgba(145,176,131,.17); }
+    .enter-garden {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      height: 45px;
+      margin-top: 13px;
+      border: 0;
+      border-radius: 999px;
+      color: #fffdf4;
+      background: #71966a;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+    .enter-garden:hover { background: #5e8558; transform: translateY(-1px); }
+    .nickname-footnote { margin-top: 15px; color: #b0b39f; font-size: 10px; }
+    body.nickname-required { overflow: hidden; }
+
+    /* 过去 24 小时完整动态弹窗 */
+    .logs-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(42, 59, 43, .42);
+      backdrop-filter: blur(7px);
+      animation: overlayFade .2s ease both;
+    }
+    .logs-overlay[aria-hidden="true"] { display: none; }
+    @keyframes overlayFade { from { opacity: 0; } to { opacity: 1; } }
+    .logs-dialog {
+      display: flex;
+      flex-direction: column;
+      width: min(100%, 480px);
+      max-height: min(78vh, 680px);
+      padding: 22px 22px 18px;
+      border: 1px solid rgba(255,255,255,.85);
+      border-radius: 24px;
+      background: #fffdf4;
+      box-shadow: 0 24px 70px rgba(39, 61, 39, .24);
+      animation: dialogPop .28s ease both;
+    }
+    .logs-dialog-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .logs-dialog h2 { margin: 0; color: #3e6144; font-size: 19px; }
+    .logs-subtitle { margin: 5px 0 0; color: #9aa38d; font-size: 11px; }
+    .logs-close {
+      flex: 0 0 auto;
+      width: 31px;
+      height: 31px;
+      border: 1px solid #e7eadc;
+      border-radius: 50%;
+      color: #71836b;
+      background: #f6f7ed;
+      font-size: 19px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .logs-list {
+      min-height: 90px;
+      max-height: min(52vh, 460px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0 8px 0 0;
+      margin: 0;
+      list-style: none;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd8bd transparent;
+    }
+    .logs-list .activity-item { padding: 11px 5px; font-size: 13px; }
+    .logs-list .activity-empty { padding: 28px 8px; }
+    .logs-dialog-footer {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 14px;
+      margin-top: 12px;
+      border-top: 1px solid #eff0e7;
+    }
+    .logs-done {
+      min-width: 82px;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 999px;
+      color: #fffdf4;
+      background: #78986e;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .logs-done:hover { background: #64865d; }
+    body.modal-open { overflow: hidden; }
+
+    .quota-alert-overlay {
+      position: fixed; inset: 0; z-index: 2300; display: flex;
+      align-items: center; justify-content: center; padding: 20px;
+      background: rgba(42, 59, 43, .42); backdrop-filter: blur(6px);
+      animation: overlayFade .18s ease both;
+    }
+    .quota-alert-overlay[aria-hidden="true"] { display: none; }
+    .quota-alert-dialog {
+      width: min(100%, 340px); padding: 26px 23px 21px;
+      border: 1px solid rgba(255,255,255,.9); border-radius: 24px;
+      background: #fffdf4; box-shadow: 0 22px 65px rgba(39,61,39,.25);
+      text-align: center; animation: dialogPop .25s ease both;
+    }
+    .quota-alert-icon { font-size: 38px; margin-bottom: 7px; }
+    .quota-alert-dialog h2 { margin: 4px 0 9px; color: #456b49; font-size: 20px; }
+    .quota-alert-dialog p { margin: 0 0 18px; color: #84917e; font-size: 13px; line-height: 1.8; }
+    .quota-alert-close {
+      min-width: 112px; padding: 10px 20px; border: 0; border-radius: 999px;
+      color: #fffdf4; background: #78986e; font: inherit; font-size: 13px;
+      font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px rgba(91,133,82,.18);
+    }
+    .quota-alert-close:hover { background: #64865d; }
+
+
+    /* 农田重置密码锁 */
+    .reset-lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(42, 59, 43, .46);
+      backdrop-filter: blur(7px);
+      animation: overlayFade .2s ease both;
+    }
+    .reset-lock-overlay[aria-hidden="true"] { display: none; }
+    .reset-lock-dialog {
+      width: min(100%, 370px);
+      padding: 27px 24px 22px;
+      border: 1px solid rgba(255,255,255,.85);
+      border-radius: 24px;
+      background: #fffdf4;
+      box-shadow: 0 24px 70px rgba(39, 61, 39, .24);
+      text-align: center;
+      animation: dialogPop .28s ease both;
+    }
+    .reset-lock-icon { font-size: 34px; margin-bottom: 7px; }
+    .reset-lock-dialog h2 { margin: 5px 0 8px; color: #3e6144; font-size: 20px; }
+    .reset-lock-dialog p { margin: 0 0 17px; color: #8b9680; font-size: 12px; line-height: 1.7; }
+    #reset-password-input {
+      width: 100%; height: 45px; padding: 0 13px;
+      border: 1px solid #dfe7d5; border-radius: 12px; outline: none;
+      color: #405e43; background: #f8faf2; font: inherit; font-size: 16px;
+      letter-spacing: .22em; text-align: center;
+    }
+    #reset-password-input:focus { border-color: #91b083; box-shadow: 0 0 0 3px rgba(145,176,131,.17); }
+    .reset-password-error { min-height: 19px; margin: 8px 0 3px; color: #c16e58; font-size: 11px; }
+    .reset-lock-actions { display: flex; gap: 9px; margin-top: 10px; }
+    .reset-lock-actions button {
+      flex: 1; min-height: 40px; border: 0; border-radius: 999px;
+      font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .reset-lock-cancel { color: #71836b; background: #f0f3e9; }
+    .reset-lock-confirm { color: #fffdf4; background: #78986e; }
+    .reset-lock-confirm:hover { background: #64865d; }
+    body.reset-lock-open { overflow: hidden; }
+    .treasure-action { display:none; margin-left:9px; padding:10px 18px; border:1px solid #e8c56e; border-radius:999px; color:#805b16; background:#fff7df; font:inherit; font-size:13px; cursor:pointer; }
+    .treasure-action:hover { background:#ffefc2; }
+    .treasure-overlay { position:fixed; inset:0; z-index:2200; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(42,48,35,.55); backdrop-filter:blur(8px); }
+    .treasure-overlay[aria-hidden="true"] { display:none; }
+    .treasure-dialog { width:min(100%,560px); max-height:88vh; overflow:auto; padding:23px; border:2px solid #e7bd55; border-radius:24px; background:linear-gradient(145deg,#fffdf4,#fff7df); box-shadow:0 24px 80px rgba(70,48,10,.3), inset 0 0 0 4px rgba(255,226,153,.22); animation:treasurePop .38s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes treasurePop { from{opacity:0;transform:translateY(22px) scale(.92)} to{opacity:1;transform:translateY(0) scale(1)} }
+    .treasure-dialog h2 { margin:0 0 7px; color:#966817; text-align:center; font-size:21px; }
+    .treasure-intro { margin:0 0 16px; color:#9b875d; text-align:center; font-size:12px; line-height:1.7; }
+    .treasure-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+    .treasure-slot { padding:10px; border:1px solid #ead9a9; border-radius:13px; background:#fffdf6; }
+    .treasure-slot label { display:flex; align-items:center; gap:6px; color:#80622c; font-size:12px; font-weight:800; }
+    .treasure-slot input[type=checkbox] { accent-color:#c79532; }
+    .treasure-slot textarea { width:100%; min-height:62px; margin-top:8px; padding:7px; resize:vertical; border:1px solid #eee1bd; border-radius:8px; outline:none; color:#665638; background:#fffefa; font:inherit; font-size:11px; }
+    .treasure-slot textarea:disabled { opacity:.45; background:#f4f0e5; }
+    .treasure-actions { display:flex; justify-content:center; gap:10px; margin-top:17px; }
+    .treasure-actions button { min-width:100px; padding:10px 16px; border:0; border-radius:999px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+    .treasure-cancel { color:#806f4e; background:#f2ecd9; } .treasure-confirm { color:#fffdf4; background:#bd8b2f; }
+    .treasure-error { min-height:18px; margin-top:9px; color:#b35c43; text-align:center; font-size:11px; }
+    .treasure-banner { margin:0 0 8px; padding:10px 12px; border:1px solid #e3b847; border-radius:12px; color:#8a5d12; background:linear-gradient(90deg,#fff2c7,#fff9e8); text-align:center; font-size:13px; font-weight:900; }
+    .activity-item.treasure-log { margin:4px 0; padding:9px 10px; border:1px solid #e4bd5c; border-radius:11px; color:#805813; background:linear-gradient(100deg,#fff2c9,#fffaf0); font-weight:800; }
+    .activity-item.treasure-log .activity-nickname,.activity-item.treasure-log .activity-action { color:#8a5b0c; }
+    .treasure-reward-overlay { position:fixed; inset:0; z-index:2300; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(42,39,27,.62); backdrop-filter:blur(8px); }
+    .treasure-reward-overlay[aria-hidden="true"] { display:none; }
+    .treasure-reward { position:relative; width:min(100%,430px); max-height:85vh; overflow:auto; padding:30px 25px 24px; border:3px solid #e5b747; border-radius:25px; background:radial-gradient(circle at 50% 0%,#fff7d9,#fffdf4 58%); box-shadow:0 0 0 5px rgba(255,221,130,.22),0 24px 80px rgba(0,0,0,.35); text-align:center; animation:chestOpen .65s cubic-bezier(.16,.84,.3,1) both; }
+    @keyframes chestOpen { 0%{opacity:0;transform:scale(.55) rotate(-5deg)} 65%{opacity:1;transform:scale(1.04) rotate(1deg)} 100%{transform:scale(1) rotate(0)} }
+    .chest-emoji { display:block; margin-bottom:9px; font-size:62px; filter:drop-shadow(0 8px 8px rgba(165,116,28,.25)); animation:chestBounce .8s ease both; }
+    @keyframes chestBounce { 0%,100%{transform:translateY(0)} 35%{transform:translateY(-13px) rotate(-5deg)} 65%{transform:translateY(2px) rotate(4deg)} }
+    .treasure-reward h2 { margin:0 0 8px; color:#a87517; font-size:23px; }
+    .treasure-content { margin:14px 0 19px; padding:14px; border:1px dashed #d8ad4e; border-radius:14px; color:#6f5930; background:rgba(255,248,222,.8); overflow-wrap:anywhere; font-size:14px; line-height:1.7; }
+    .treasure-content img { display:block; max-width:100%; max-height:300px; margin:0 auto; border-radius:10px; object-fit:contain; }
+    .treasure-content a { color:#93600d; font-weight:800; text-decoration:underline; }
+    .treasure-reward button { padding:10px 28px; border:0; border-radius:999px; color:white; background:#bd8b2f; font:inherit; font-weight:800; cursor:pointer; }
+    @media(max-width:520px){ .treasure-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.treasure-dialog{padding:18px 14px}.bottom{flex-wrap:wrap;gap:8px}.treasure-action{margin-left:0} }
+    @media (max-width: 420px) {
+      .plot { padding: 5px 3px; gap: 1px; }
+      .plot .emoji { font-size: clamp(18px, 6vw, 25px); }
+      .plot .name { font-size: 9px; }
+      .plot .state { padding: 2px 5px; font-size: 8px; }
+      .plot .progress { min-height: 0; font-size: 9px; }
+      .plot .water-track { height: 5px; flex-basis: 5px; }
+      .plot .action-hint { min-height: 0; padding: 0; font-size: 9px; }
+      .farm-activity { padding: 12px 12px 9px; }
+      .activity-item { font-size: 11px; }
+      .nickname-dialog { padding: 25px 20px 20px; }
+      .logs-dialog { padding: 19px 16px 15px; border-radius: 21px; }
+      .logs-dialog h2 { font-size: 17px; }
+      .activity-heading-right { gap: 6px; }
+      .view-all-logs { font-size: 10px; }
+    }
+
+    @media (max-width: 360px) {
+      .plot .emoji { font-size: 18px; }
+      .plot .name { font-size: 8px; }
+      .plot .state { font-size: 7px; padding: 2px 3px; }
+      .plot .progress { font-size: 8px; }
+      .plot .action-hint { font-size: 8px; }
+    }
+
+    .guide {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .guide-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 5px;
+      border-radius: 12px;
+      background: #f7f5e9;
+      color: #697b68;
+      font-size: 12px;
+    }
+    .message-box {
+      margin: 17px 0 0;
+      padding: 10px 14px 9px;
+      text-align: center;
+      border-radius: 13px;
+      color: #52704e;
+      background: #edf4e5;
+    }
+    .message {
+      min-height: 24px;
+      margin: 0;
+      padding: 2px 0 6px;
+      font-size: 13px;
+    }
+    .seed-quota {
+      padding-top: 7px;
+      border-top: 1px solid rgba(102, 137, 91, .16);
+      color: #668451;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .02em;
+    }
+    .bottom {
+      display: flex;
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .reset {
+      padding: 10px 18px;
+      border: 1px solid #d8dfce;
+      border-radius: 999px;
+      color: #657866;
+      background: transparent;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .reset:hover { background: #f1f4e9; }
+    @media (max-width: 420px) {
+      body { padding: 8px; }
+      .game { border-radius: 21px; }
+      .guide-item { font-size: 11px; flex-direction: column; gap: 3px; }
+    }
+
+    /* 手机端农田：压缩外围留白与格间距，把空间优先留给九块卡片 */
+    @media (max-width: 600px) {
+      body { display: block; padding: 7px; }
+      .game { width: 100%; max-width: none; padding: 13px 11px 16px; border-radius: 20px; }
+      header { margin-bottom: 14px; }
+      .stats { gap: 6px; margin: 14px 0; }
+      .stat { padding: 9px 4px; border-radius: 12px; }
+      .stat strong { font-size: 20px; }
+      .field-wrap { padding: 8px; border-radius: 17px; }
+      .field-label { margin: 0 2px 9px; font-size: 12px; }
+      .field { width: 100%; max-width: none; gap: 5px; }
+      .plot {
+        min-width: 0;
+        padding: 17px 5px 7px;
+        border-width: 1.5px;
+        border-radius: 15px;
+        gap: 3px;
+        box-shadow: inset 0 -3px 0 rgba(80, 49, 27, .12), 0 2px 0 #805b3d;
+      }
+      .plot .emoji { font-size: clamp(20px, 6.2vw, 29px); }
+      .plot .name { max-width: 100%; font-size: clamp(9px, 2.5vw, 11px); white-space: normal; line-height: 1.1; }
+      .plot .state {
+        max-width: 100%;
+        padding: 2px 4px;
+        font-size: clamp(8px, 2.2vw, 10px);
+        line-height: 1.15;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .plot .progress {
+        width: 100%;
+        font-size: clamp(8px, 2.15vw, 10px);
+        line-height: 1.15;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .plot .water-track { width: 88%; height: 5px; flex-basis: 5px; }
+      .plot .action-hint {
+        font-size: clamp(8px, 2.15vw, 10px);
+        line-height: 1.15;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .owner-tag { top: 3px; right: 3px; max-width: 78%; padding: 2px 4px; font-size: 8px; }
+      .farm-activity { margin-top: 12px; padding: 11px 10px 8px; }
+      .guide { gap: 5px; margin-top: 14px; }
+    }
+    @media (max-width: 360px) {
+      .game { padding: 11px 9px 14px; }
+      .field-wrap { padding: 6px; }
+      .field { gap: 4px; }
+      .plot { padding: 16px 3px 6px; gap: 2px; border-radius: 13px; }
+      .plot .emoji { font-size: 19px; }
+      .plot .name { font-size: 8px; }
+      .plot .state, .plot .progress, .plot .action-hint { font-size: 8px; }
+      .owner-tag { font-size: 7px; }
+    }
+
+    /* 最终农田卡片布局修正：取消正方形比例，按内容纵向自适应，避免手机端文字重叠 */
+    .field {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: minmax(190px, auto);
+      align-items: stretch;
+      gap: clamp(5px, 1.4vw, 10px);
+    }
+    .plot {
+      aspect-ratio: auto !important;
+      height: auto !important;
+      min-height: 190px;
+      box-sizing: border-box;
+      justify-content: flex-start;
+      gap: 7px;
+      padding: 30px 8px 12px;
+      overflow: visible;
+    }
+    .plot > * { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+    .plot .emoji { font-size: clamp(23px, 4vw, 34px); }
+    .plot .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+    .plot .state,
+    .plot .progress,
+    .plot .action-hint {
+      width: 100%;
+      max-width: 100%;
+      min-height: 0;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-overflow: unset;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .plot .water-track { flex: 0 0 6px; width: 90%; }
+    .owner-tag { max-width: calc(100% - 12px); }
+    @media (max-width: 600px) {
+      .field { gap: 4px; grid-auto-rows: minmax(178px, auto); }
+      .plot {
+        min-height: 178px;
+        padding: 28px 5px 10px;
+        gap: 6px;
+        border-radius: 13px;
+      }
+      .plot .emoji { font-size: clamp(21px, 6vw, 28px); }
+      .plot .name { font-size: clamp(9px, 2.7vw, 11px); }
+      .plot .state { font-size: clamp(9px, 2.5vw, 10px); padding: 3px 4px; }
+      .plot .progress, .plot .action-hint { font-size: clamp(9px, 2.45vw, 10px); }
+      .plot .water-track { height: 6px; flex-basis: 6px; }
+      .owner-tag { top: 4px; right: 4px; font-size: 8px; }
+    }
+    @media (max-width: 360px) {
+      .field { grid-auto-rows: minmax(172px, auto); gap: 4px; }
+      .plot { min-height: 172px; padding: 27px 4px 9px; gap: 5px; }
+      .plot .name { font-size: 9px; }
+      .plot .state, .plot .progress, .plot .action-hint { font-size: 9px; }
+    }
+
+    /* 自适应农田卡片：行高由内容决定，不强制正方形或固定高度 */
+    .field {
+      grid-auto-rows: auto;
+      align-items: stretch;
+    }
+    .plot {
+      aspect-ratio: auto !important;
+      height: auto !important;
+      min-height: 190px;
+      overflow: visible;
+    }
+    @media (max-width: 600px) {
+      .field { grid-auto-rows: auto; }
+      .plot {
+        min-height: 0;
+        height: auto !important;
+        padding: 28px 5px 10px;
+        gap: 6px;
+      }
+    }
+    @media (max-width: 360px) {
+      .plot { min-height: 0; padding: 26px 4px 9px; gap: 5px; }
+    }
+
+    /* 轻弹一下即回位，不旋转、不来回抖动 */
+    .plot.bounce { animation: plotBounce .32s ease-out both; }
+    @keyframes plotBounce {
+      0% { transform: scale(1); }
+      38% { transform: scale(.94); }
+      72% { transform: scale(1.025); }
+      100% { transform: scale(1); }
+    }
+    .farm-admin-overlay { position:fixed; inset:0; z-index:2250; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(42,48,35,.55); backdrop-filter:blur(7px); }
+    .farm-admin-overlay[aria-hidden="true"] { display:none; }
+    .farm-admin-dialog { width:min(100%,420px); padding:22px; border:2px solid #c9d8b8; border-radius:22px; background:#fffdf4; box-shadow:0 20px 65px rgba(40,55,30,.28); text-align:center; }
+    .farm-admin-dialog h2 { margin:0 0 8px; color:#52734b; font-size:20px; }
+    .farm-admin-dialog p { margin:0 0 17px; color:#849078; font-size:12px; line-height:1.7; }
+    .farm-admin-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .farm-admin-actions button { min-height:48px; padding:10px; border:0; border-radius:13px; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+    #admin-bury { color:#805b16; background:#fff0c8; }
+    #admin-clear { color:#fff; background:#b86d52; }
+    #admin-close { margin-top:12px; padding:8px 20px; border:0; border-radius:999px; color:#71836b; background:#f0f3e9; font:inherit; cursor:pointer; }
+
+    .header-tools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:9px; margin-top:8px; }
+    .header-tools .player-pill { margin:0; }
+    .leaderboard-open { min-height:36px; padding:7px 14px; border:1px solid #ead89b; border-radius:999px; color:#80621e; background:linear-gradient(135deg,#fff8dd,#f9edc7); font:inherit; font-size:12px; font-weight:900; cursor:pointer; box-shadow:0 3px 9px rgba(126,99,37,.09); transition:transform .16s ease, box-shadow .16s ease; }
+    .leaderboard-open:active { transform:scale(.96); }
+    .online-strip { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; margin:9px auto 0; padding:7px 12px; width:fit-content; max-width:100%; border:1px solid #e1ead8; border-radius:999px; color:#668064; background:#f5f8ef; font-size:11px; line-height:1.5; }
+    .online-dot { width:8px; height:8px; border-radius:50%; background:#61b86b; box-shadow:0 0 0 3px rgba(97,184,107,.13); flex:0 0 auto; }
+    #online-names { color:#4f754e; font-weight:800; overflow-wrap:anywhere; }
+    .leaderboard-overlay { position:fixed; inset:0; z-index:2600; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(42,48,35,.55); backdrop-filter:blur(7px); }
+    .leaderboard-overlay[aria-hidden="true"] { display:none; }
+    .leaderboard-dialog { width:min(100%,440px); max-height:min(82vh,680px); overflow:auto; padding:22px; border:2px solid #d8dfc5; border-radius:24px; background:#fffdf4; box-shadow:0 20px 65px rgba(40,55,30,.28); }
+    .leaderboard-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:6px; }
+    .leaderboard-head h2 { margin:0; color:#55734b; font-size:21px; }
+    .leaderboard-close { width:32px; height:32px; border:0; border-radius:50%; color:#71836b; background:#eff3e8; font-size:22px; cursor:pointer; }
+    .leaderboard-subtitle { margin:0 0 14px; color:#89947d; font-size:12px; }
+    .leaderboard-list { display:grid; gap:8px; padding:0; margin:0; list-style:none; }
+    .leaderboard-row { display:flex; align-items:center; gap:10px; min-height:48px; padding:9px 12px; border:1px solid #e9eadc; border-radius:14px; background:#f8f8ef; }
+    .leaderboard-row.top-one { border-color:#ead69a; background:linear-gradient(135deg,#fff8df,#fbf0cf); }
+    .leaderboard-row.top-two { background:#f4f4ee; }
+    .leaderboard-row.top-three { background:#f8eee3; }
+    .leaderboard-rank { width:28px; text-align:center; font-size:17px; font-weight:900; color:#819070; flex:0 0 auto; }
+    .leaderboard-player { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#526b4e; font-size:13px; font-weight:800; }
+    .leaderboard-score { color:#8b6c25; font-size:12px; font-weight:900; white-space:nowrap; }
+    .leaderboard-empty { padding:24px 10px; color:#9aa18c; text-align:center; font-size:13px; }
+    @media (max-width:480px) { .header-tools { gap:7px; } .online-strip { border-radius:14px; } .leaderboard-dialog { padding:18px; } }
+  </style>
+</head>
+<body>
+  <main class="game" id="game-shell" style="display:none">
+    <header class="activity-header">
+      <div class="farm-sign">🌱 我们的农场</div>
+      <div class="header-tools">
+        <div class="player-pill" id="player-pill">👩‍🌾 当前玩家：<strong id="player-name">访客</strong></div>
+        <button class="leaderboard-open" id="leaderboard-open" type="button">🏆 排行榜</button>
+      </div>
+      <div class="online-strip" aria-live="polite">
+        <span class="online-dot" aria-hidden="true"></span>
+        <span>在线：</span><span id="online-names">正在连接...</span>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="农场统计">
+      <div class="stat"><strong id="harvest-count">0</strong><span>累计收获</span></div>
+      <div class="stat"><strong id="planted-count">0</strong><span>已播种</span></div>
+      <div class="stat"><strong id="ready-count">0</strong><span>待收获</span></div>
+    </section>
+
+    <section class="field-wrap">
+      <div class="field-label">
+        <span>🪴 我的 3 × 3 小农田</span>
+      </div>
+      <div class="field" id="field" aria-label="九块农田"></div>
+    </section>
+
+
+
+    <section class="guide" aria-label="种植流程">
+      <div class="guide-item"><span>🟫</span><span>空地 · 播种</span></div>
+      <div class="guide-item"><span>🌱</span><span>幼苗 · 浇水</span></div>
+      <div class="guide-item"><span>🌻</span><span>成熟 · 收获</span></div>
+    </section>
+
+    <div class="message-box">
+      <p class="message" id="message" role="status" aria-live="polite">农田已经准备好啦！先选一块空地播种吧。</p>
+      <div class="seed-quota" id="seed-quota" aria-live="polite">🌱 剩余播种次数：3/3</div>
+    </div>
+    <section class="farm-activity" aria-label="农场动态">
+      <div class="activity-heading">
+        <span>📜 最新动态</span>
+        <span class="activity-heading-right">
+          <span class="activity-caption">最近动态</span>
+          <button class="view-all-logs" id="view-all-logs" type="button">查看完整记录 ↗</button>
+        </span>
+      </div>
+      <ul class="activity-feed" id="activity-feed" aria-live="polite">
+        <li class="activity-empty">暂无动态，快来种田吧</li>
+      </ul>
+    </section>
+    <div class="bottom">
+      <button class="reset" id="reset-button" type="button">🌿 松土施肥</button>
+    </div>
+  </main>
+
+  <div class="logs-overlay" id="logs-overlay" aria-hidden="true">
+    <section class="logs-dialog" role="dialog" aria-modal="true" aria-labelledby="logs-title">
+      <div class="logs-dialog-header">
+        <div>
+          <h2 id="logs-title">过去 24 小时动态</h2>
+          <p class="logs-subtitle">记录每一次播种、浇水与收获 🌿</p>
+        </div>
+        <button class="logs-close" id="logs-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <ul class="logs-list" id="logs-list" aria-live="polite"></ul>
+      <div class="logs-dialog-footer">
+        <button class="logs-done" id="logs-done" type="button">关闭</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="leaderboard-overlay" id="leaderboard-overlay" aria-hidden="true">
+    <section class="leaderboard-dialog" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+      <div class="leaderboard-head">
+        <h2 id="leaderboard-title">🏆 累计收获排行榜</h2>
+        <button class="leaderboard-close" id="leaderboard-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="leaderboard-subtitle">按照每位小园丁成功收获的作物总数排名 🌻</p>
+      <ol class="leaderboard-list" id="leaderboard-list" aria-live="polite">
+        <li class="leaderboard-empty">排行榜加载中...</li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="nickname-overlay" id="nickname-overlay" aria-hidden="true">
+    <section class="nickname-dialog" role="dialog" aria-modal="true" aria-labelledby="nickname-title">
+      <div class="nickname-illustration">🌱 🧑‍🌾 🌻</div>
+      <div class="nickname-kicker">WELCOME TO LITTLE GARDEN</div>
+      <h2 id="nickname-title">欢迎来到小小田园</h2>
+      <p>给自己取一个可爱的昵称，点击进入，就能和大家一起经营这片农场。</p>
+      <form id="nickname-form">
+        <label class="nickname-label" for="nickname-input">你的农场昵称</label>
+        <input id="nickname-input" maxlength="16" autocomplete="nickname" placeholder="例如：小明、种田大师" required>
+        <button class="enter-garden" id="enter-garden-button" type="button">进入 <span>→</span></button>
+      </form>
+      <div class="nickname-footnote">昵称只保存在当前浏览器中</div>
+    </section>
+  </div>
+
+
+  <div class="reset-lock-overlay" id="reset-lock-overlay" aria-hidden="true">
+    <section class="reset-lock-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-lock-title">
+      <div class="reset-lock-icon">🔐</div>
+      <h2 id="reset-lock-title">松土施肥验证</h2>
+      <p>松土施肥前需要验证管理密码。<br>验证通过后即可松土施肥，不会影响任何作物进度。</p>
+      <form id="reset-password-form">
+        <input id="reset-password-input" type="password" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="请输入密码" aria-label="松土施肥密码" required>
+        <div class="reset-password-error" id="reset-password-error" role="alert" aria-live="polite"></div>
+        <div class="reset-lock-actions">
+          <button class="reset-lock-cancel" id="reset-lock-cancel" type="button">取消</button>
+          <button class="reset-lock-confirm" id="reset-lock-confirm" type="button">验证并继续</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+
+  <div class="quota-alert-overlay" id="quota-alert-overlay" aria-hidden="true">
+    <section class="quota-alert-dialog" role="dialog" aria-modal="true" aria-labelledby="quota-alert-title">
+      <div class="quota-alert-icon">🌱</div>
+      <h2 id="quota-alert-title">播种次数已用完</h2>
+      <p>你的播种次数已用完。<br>每成功收获一株作物，即可返还 1 次播种次数。</p>
+      <button class="quota-alert-close" id="quota-alert-close" type="button">我知道啦</button>
+    </section>
+  </div>
+
+  <div class="farm-admin-overlay" id="farm-admin-overlay" aria-hidden="true">
+    <section class="farm-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="farm-admin-title">
+      <h2 id="farm-admin-title">🌿 松土施肥</h2>
+      <p>选择要进行的农田管理操作。</p>
+      <div class="farm-admin-actions">
+        <button id="admin-bury" type="button">🎁 埋藏宝藏</button>
+        <button id="admin-clear" type="button">🧹 清除土地</button>
+      </div>
+      <button id="admin-close" type="button">取消</button>
+    </section>
+  </div>
+
+  <div class="treasure-overlay" id="bury-overlay" aria-hidden="true">
+    <section class="treasure-dialog" role="dialog" aria-modal="true" aria-labelledby="bury-title">
+      <h2 id="bury-title">🎁 埋下神秘宝藏</h2>
+      <p class="treasure-intro">可选择空地、生长中或成熟的任意格子，并填写宝藏内容。支持普通文字、网页链接或图片 URL。<br>已有宝藏的地块可覆盖更新；宝箱位置对玩家隐藏，只有收获时才会发现。</p>
+      <div class="treasure-grid" id="treasure-grid"></div>
+      <div class="treasure-error" id="treasure-error" role="alert"></div>
+      <div class="treasure-actions"><button class="treasure-cancel" id="bury-cancel" type="button">暂不埋藏</button><button class="treasure-confirm" id="bury-confirm" type="button">确认埋藏</button></div>
+    </section>
+  </div>
+  <div class="treasure-reward-overlay" id="treasure-reward-overlay" aria-hidden="true">
+    <section class="treasure-reward" role="dialog" aria-modal="true" aria-labelledby="treasure-reward-title">
+      <span class="chest-emoji">🪙🎁✨</span>
+      <h2 id="treasure-reward-title">恭喜挖到宝藏！</h2>
+      <div class="treasure-content" id="treasure-content"></div>
+      <button id="treasure-reward-close" type="button">收下宝藏</button>
+    </section>
+  </div>
+
+  <script>
+// Firebase v9 compat 初始化
+const firebaseConfig = {
+  apiKey: "AIzaSyDu7S9fif_I04FetchCryqWPowGH6dyTQY",
+  authDomain: "tian-b3719.firebaseapp.com",
+  databaseURL: "https://tian-b3719-default-rtdb.firebaseio.com",
+  projectId: "tian-b3719",
+  storageBucket: "tian-b3719.firebasestorage.app",
+  messagingSenderId: "164605070019",
+  appId: "1:164605070019:web:b2cd5087f72f59e0dbb076",
+  measurementId: "G-FZV8T85P8G"
+};
+
+let database = null;
+try {
+  if (!window.firebase) throw new Error("Firebase SDK 未加载");
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  database = firebase.database();
+} catch (error) {
+  console.error("Firebase 初始化失败：", error);
+}
+
+// 所有共享游戏数据固定存放于这一个房间路径。
+const ROOM_PATH = "rooms/group_farm";
+const LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
+const RESET_PASSWORD = "030415";
+const stageDurations = [3600000, 7200000, 7200000, 3600000];
+const CONFIG = { requiredWater: stageDurations.length - 1 };
+
+// 仅玩家身份、昵称和个人播种额度保留在本机；农田、日志、宝箱不写入 localStorage。
+const USER_ID_KEY = "little-garden-user-id";
+const NICKNAME_KEY = "little-garden-nickname-v1";
+const CLAIM_KEY = "little-garden-claim-quota-v1";
+const IDENTITY_RESET_EPOCH_KEY = "little-garden-identity-reset-epoch";
+const IDENTITY_RESET_EPOCH = "2026-12-11-owner-approved-reset-1";
+const CLAIM_LIMIT = 3;
+
+// 本次经农场所有者明确授权：所有玩家重新登记身份。
+// 每个浏览器只执行一次本地身份重置；普通刷新不会反复清除。
+if (localStorage.getItem(IDENTITY_RESET_EPOCH_KEY) !== IDENTITY_RESET_EPOCH) {
+  localStorage.removeItem(USER_ID_KEY);
+  localStorage.removeItem(NICKNAME_KEY);
+  localStorage.removeItem(CLAIM_KEY);
+  localStorage.setItem(IDENTITY_RESET_EPOCH_KEY, IDENTITY_RESET_EPOCH);
+}
+
+function getOrCreateUserId() {
+  let id = localStorage.getItem(USER_ID_KEY);
+  if (!id) {
+    const randomPart = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID().replace(/-/g, "")
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    id = "user_" + randomPart;
+    localStorage.setItem(USER_ID_KEY, id);
+  }
+  return id;
+}
+const currentUserId = getOrCreateUserId();
+
+function loadClaimData() {
+  // 每次重新打开/刷新页面时，所有玩家本机的播种额度都重置为初始 3 次。
+  const data = { remaining: CLAIM_LIMIT };
+  localStorage.setItem(CLAIM_KEY, JSON.stringify(data));
+  return data;
+}
+let claimData = loadClaimData();
+function saveClaimData() {
+  localStorage.setItem(CLAIM_KEY, JSON.stringify(claimData));
+  updateClaimQuotaDisplay();
+}
+function updateClaimQuotaDisplay() {
+  const el = document.getElementById("seed-quota");
+  if (el) el.textContent = `🌱 剩余播种次数：${claimData.remaining}/${CLAIM_LIMIT}`;
+}
+function refundSeedQuotaAfterHarvest() {
+  claimData.remaining = Math.min(CLAIM_LIMIT, claimData.remaining + 1);
+  saveClaimData();
+}
+
+const STATE = {
+  empty: { label: "空地", emoji: "🟫" },
+  growing: { label: "生长中", emoji: "🌱" },
+  ready: { label: "可收获", emoji: "🌻" }
+};
+function createEmptyPlot() {
+  return {
+    state: "empty", currentStage: 0, stageStartTime: null,
+    waterCount: 0, requiredWater: CONFIG.requiredWater,
+    plantedAt: null, lastWateredAt: null, ownerId: null, ownerName: null
+  };
+}
+function normalizePlot(raw) {
+  if (!raw || raw.state === "empty") return createEmptyPlot();
+  const waterCount = Math.max(0, Math.min(CONFIG.requiredWater, Number(raw.waterCount) || 0));
+  const currentStage = Math.max(0, Math.min(CONFIG.requiredWater, Number.isInteger(raw.currentStage) ? raw.currentStage : waterCount));
+  let stageStartTime = (raw.stageStartTime !== null && raw.stageStartTime !== undefined) ? Number(raw.stageStartTime) : NaN;
+  if (!Number.isFinite(stageStartTime)) stageStartTime = Number(raw.lastWateredAt || raw.plantedAt) || null;
+  return {
+    state: "growing", currentStage, stageStartTime,
+    waterCount, requiredWater: CONFIG.requiredWater,
+    plantedAt: Number(raw.plantedAt) || null,
+    lastWateredAt: Number(raw.lastWateredAt) || null,
+    ownerId: typeof raw.ownerId === "string" ? raw.ownerId : null,
+    ownerName: typeof raw.ownerName === "string" ? raw.ownerName : null
+  };
+}
+
+const field = document.getElementById("field");
+const message = document.getElementById("message");
+const activityFeed = document.getElementById("activity-feed");
+const nicknameOverlay = document.getElementById("nickname-overlay");
+const nicknameInput = document.getElementById("nickname-input");
+const logsOverlay = document.getElementById("logs-overlay");
+const logsList = document.getElementById("logs-list");
+const logsCloseButton = document.getElementById("logs-close");
+const viewAllLogsButton = document.getElementById("view-all-logs");
+const gameShell = document.getElementById("game-shell");
+const quotaAlertOverlay = document.getElementById("quota-alert-overlay");
+const quotaAlertClose = document.getElementById("quota-alert-close");
+const resetLockOverlay = document.getElementById("reset-lock-overlay");
+const resetPasswordInput = document.getElementById("reset-password-input");
+const resetPasswordError = document.getElementById("reset-password-error");
+const buryOverlay = document.getElementById("bury-overlay");
+const farmAdminOverlay = document.getElementById("farm-admin-overlay");
+const treasureRewardOverlay = document.getElementById("treasure-reward-overlay");
+const treasureGrid = document.getElementById("treasure-grid");
+const leaderboardOverlay = document.getElementById("leaderboard-overlay");
+const leaderboardList = document.getElementById("leaderboard-list");
+const leaderboardOpenButton = document.getElementById("leaderboard-open");
+const leaderboardCloseButton = document.getElementById("leaderboard-close");
+const onlineNamesElement = document.getElementById("online-names");
+
+let nickname = localStorage.getItem(NICKNAME_KEY) || "";
+let plots = Array.from({ length: 9 }, createEmptyPlot);
+let logs = [];
+let treasures = [];
+let harvestCount = 0;
+let totalTreasures = 0;
+let remainingTreasures = 0;
+let canBuryTreasures = false;
+let bouncePlotIndex = -1;
+let serverTimeOffset = 0;
+let roomRef = null;
+let roomListenerAttached = false;
+let isEntering = false;
+let leaderboardPlayers = [];
+let onlinePlayers = [];
+let presenceRef = null;
+let presenceVisibilityHandlerAttached = false;
+
+function serverNow() { return Date.now() + serverTimeOffset; }
+function formatClock(timestamp) {
+  const d = new Date(Number(timestamp) || Date.now());
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+function updatePlayerDisplay() {
+  const name = document.getElementById("player-name");
+  if (name) name.textContent = nickname || "访客";
+}
+function setMessage(text) { message.textContent = text; }
+
+function getStageDurationMs(plot) {
+  const stage = Math.max(0, Math.min(stageDurations.length - 1, Number(plot.currentStage) || 0));
+  return stageDurations[stage];
+}
+function getStageElapsedMs(plot, now = serverNow()) {
+  if (!Number.isFinite(Number(plot.stageStartTime))) return 0;
+  return Math.max(0, now - Number(plot.stageStartTime));
+}
+function getStageRemainingSeconds(plot, now = serverNow()) {
+  return Math.max(0, Math.ceil((getStageDurationMs(plot) - getStageElapsedMs(plot, now)) / 1000));
+}
+function formatRemainingTime(totalSeconds) {
+  const seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+  if (seconds > 3600) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.ceil((seconds % 3600) / 60);
+    return `${hours}小时${minutes}分钟`;
+  }
+  if (seconds > 60) return `${Math.ceil(seconds / 60)}分钟`;
+  return `${seconds}秒`;
+}
+function getPlotPhase(plot, now = serverNow()) {
+  if (!plot || plot.state === "empty") return "empty";
+  const elapsed = getStageElapsedMs(plot, now);
+  const duration = getStageDurationMs(plot);
+  if (plot.currentStage >= CONFIG.requiredWater) return elapsed >= duration ? "ready" : "final-growing";
+  return elapsed >= duration ? "waiting-water" : "growing";
+}
+function effectiveState(plot, now = serverNow()) {
+  if (!plot || plot.state === "empty") return "empty";
+  return getPlotPhase(plot, now) === "ready" ? "ready" : "growing";
+}
+
+function getLogArray(raw) {
+  if (!raw || typeof raw !== "object") return [];
+  return Object.entries(raw).map(([key, item]) => ({ ...item, key, timestamp: Number(item.timestamp) || 0, time: item.time || formatClock(item.timestamp) }))
+    .filter(item => item.timestamp > 0 && serverNow() - item.timestamp <= LOG_RETENTION_MS)
+    .sort((a, b) => b.timestamp - a.timestamp);
+}
+function renderLogList(listElement, items) {
+  listElement.innerHTML = "";
+  if (!items.length) {
+    const empty = document.createElement("li");
+    empty.className = "activity-empty";
+    empty.textContent = "暂无动态，快来种田吧";
+    listElement.appendChild(empty);
+    return;
+  }
+  const ordered = [...items].sort((a, b) => (a.type === "treasure" ? 0 : 1) - (b.type === "treasure" ? 0 : 1) || b.timestamp - a.timestamp);
+  ordered.forEach(item => {
+    const li = document.createElement("li");
+    li.className = item.type === "treasure" ? "activity-item treasure-log" : "activity-item";
+    const time = document.createElement("span"); time.className = "activity-time"; time.textContent = `${item.time || formatClock(item.timestamp)} `;
+    const player = document.createElement("span"); player.className = "activity-nickname"; player.textContent = `${item.nickname || "小园丁"} `;
+    const action = document.createElement("span"); action.className = "activity-action";
+    action.textContent = item.type === "treasure" ? "获得了宝箱*1" : (item.action || "进行了操作");
+    li.append(time, player, action); listElement.appendChild(li);
+  });
+}
+function renderActivity() {
+  const recent = [...logs].sort((a, b) => (a.type === "treasure" ? 0 : 1) - (b.type === "treasure" ? 0 : 1) || b.timestamp - a.timestamp);
+  renderLogList(activityFeed, recent.slice(0, 3));
+}
+function renderFullLogs() { renderLogList(logsList, logs); }
+function addActivity(action) {
+  if (!roomRef || !nickname) return Promise.resolve();
+  const logRef = roomRef.child("logs").push();
+  return logRef.set({ nickname, action, timestamp: firebase.database.ServerValue.TIMESTAMP });
+}
+function addTreasureLog() {
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child("logs").push().set({
+    type: "treasure", nickname: nickname || "小园丁",
+    remaining: Math.max(0, remainingTreasures - 1), total: totalTreasures,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  });
+}
+function openLogsModal() {
+  renderFullLogs(); logsOverlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("modal-open"); logsCloseButton.focus();
+}
+function closeLogsModal() {
+  logsOverlay.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open"); viewAllLogsButton.focus();
+}
+viewAllLogsButton.addEventListener("click", openLogsModal);
+logsCloseButton.addEventListener("click", closeLogsModal);
+document.getElementById("logs-done").addEventListener("click", closeLogsModal);
+logsOverlay.addEventListener("click", e => { if (e.target === logsOverlay) closeLogsModal(); });
+
+function renderLeaderboard() {
+  if (!leaderboardList) return;
+  const ordered = [...leaderboardPlayers].sort((a, b) =>
+    (Number(b.harvestCount) || 0) - (Number(a.harvestCount) || 0) ||
+    String(a.name || "").localeCompare(String(b.name || ""), "zh-CN")
+  );
+  leaderboardList.innerHTML = "";
+  if (!ordered.length) {
+    const empty = document.createElement("li");
+    empty.className = "leaderboard-empty";
+    empty.textContent = "还没有收获记录，快来成为第一名吧！🌱";
+    leaderboardList.appendChild(empty);
+    return;
+  }
+  ordered.forEach((player, index) => {
+    const li = document.createElement("li");
+    li.className = `leaderboard-row${index === 0 ? " top-one" : index === 1 ? " top-two" : index === 2 ? " top-three" : ""}`;
+    const rank = document.createElement("span");
+    rank.className = "leaderboard-rank";
+    rank.textContent = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : String(index + 1);
+    const name = document.createElement("span");
+    name.className = "leaderboard-player";
+    name.textContent = player.name || "小园丁";
+    const score = document.createElement("span");
+    score.className = "leaderboard-score";
+    score.textContent = `${Number(player.harvestCount) || 0} 次收获`;
+    li.append(rank, name, score);
+    leaderboardList.appendChild(li);
+  });
+}
+function renderOnlinePlayers() {
+  if (!onlineNamesElement) return;
+  const names = onlinePlayers.map(player => player.name || "小园丁");
+  if (!names.length) {
+    onlineNamesElement.textContent = "暂时没有在线玩家";
+  } else if (names.length <= 3) {
+    onlineNamesElement.textContent = names.join("、");
+  } else {
+    onlineNamesElement.textContent = `${names.slice(0, 3).join("、")}等 ${names.length} 人`;
+  }
+}
+function setupPresence() {
+  if (!roomRef || !nickname) return;
+  presenceRef = roomRef.child(`presence/${currentUserId}`);
+  // 必须先注册断线清理，再标记在线，避免短暂断线留下幽灵在线状态。
+  presenceRef.onDisconnect().remove().then(() => {
+    return presenceRef.set({ name: nickname, online: true });
+  }).catch(error => handleFirebaseError("在线状态注册失败", error));
+
+  if (!presenceVisibilityHandlerAttached) {
+    document.addEventListener("visibilitychange", () => {
+      if (!presenceRef || !nickname) return;
+      if (document.visibilityState === "hidden") {
+        // onDisconnect 不会因切到后台立即触发；页面隐藏时主动标记离线。
+        presenceRef.update({ name: nickname, online: false })
+          .catch(error => handleFirebaseError("切后台时更新离线状态失败", error));
+      } else {
+        presenceRef.onDisconnect().remove().then(() => {
+          return presenceRef.set({ name: nickname, online: true });
+        }).catch(error => handleFirebaseError("恢复在线状态失败", error));
+      }
+    });
+    presenceVisibilityHandlerAttached = true;
+  }
+}
+function attachSocialListeners() {
+  if (!roomRef) return;
+  roomRef.child("players").on("value", snapshot => {
+    const raw = snapshot.val() || {};
+    leaderboardPlayers = Object.entries(raw)
+      .filter(([, value]) => value && typeof value === "object")
+      .map(([userId, value]) => ({
+        userId, name: String(value.name || "小园丁"),
+        harvestCount: Math.max(0, Number(value.harvestCount) || 0)
+      }));
+    renderLeaderboard();
+  }, error => handleFirebaseError("累计收获排行榜监听失败", error));
+
+  roomRef.child("presence").on("value", snapshot => {
+    const raw = snapshot.val() || {};
+    onlinePlayers = Object.entries(raw)
+      .filter(([, value]) => value && value.online === true)
+      .map(([userId, value]) => ({ userId, name: String(value.name || "小园丁") }));
+    renderOnlinePlayers();
+  }, error => handleFirebaseError("在线玩家监听失败", error));
+
+  // 创建玩家档案时保留已有累计收获，不覆盖历史成绩。
+  roomRef.child(`players/${currentUserId}`).transaction(current => ({
+    name: nickname,
+    harvestCount: Math.max(0, Number(current && current.harvestCount) || 0)
+  })).catch(error => handleFirebaseError("玩家档案初始化失败", error));
+}
+function incrementPlayerHarvestCount() {
+  if (!roomRef || !nickname) return Promise.resolve();
+  return roomRef.child(`players/${currentUserId}`).transaction(current => ({
+    name: nickname,
+    harvestCount: (Number(current && current.harvestCount) || 0) + 1
+  })).then(result => {
+    if (!result.committed) throw new Error("玩家累计收获事务未提交");
+    return result;
+  });
+}
+function openLeaderboard() {
+  renderLeaderboard();
+  leaderboardOverlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("modal-open");
+  leaderboardCloseButton.focus();
+}
+function closeLeaderboard() {
+  leaderboardOverlay.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open");
+  leaderboardOpenButton.focus();
+}
+leaderboardOpenButton.addEventListener("click", openLeaderboard);
+leaderboardCloseButton.addEventListener("click", closeLeaderboard);
+leaderboardOverlay.addEventListener("click", event => {
+  if (event.target === leaderboardOverlay) closeLeaderboard();
+});
+
+function render() {
+  const now = serverNow();
+  field.innerHTML = "";
+  plots.forEach((plotData, index) => {
+    const state = effectiveState(plotData, now);
+    const info = STATE[state];
+    const plot = document.createElement("div");
+    plot.className = `plot ${state}`;
+    if (index === bouncePlotIndex) {
+      plot.classList.add("bounce");
+      // 动画只在本次渲染中触发一次；后续云端同步/倒计时重绘不再重复播放。
+      bouncePlotIndex = -1;
+    }
+    if (plotData.ownerId) {
+      plot.classList.add(plotData.ownerId === currentUserId ? "owned-by-me" : "owned-by-other");
+      const ownerTag = document.createElement("div"); ownerTag.className = "owner-tag";
+      ownerTag.textContent = `${plotData.ownerName || "玩家"} 的地`; plot.appendChild(ownerTag);
+    }
+    const emoji = document.createElement("div"); emoji.className = "emoji"; emoji.textContent = info.emoji; emoji.setAttribute("aria-hidden", "true");
+    const name = document.createElement("div"); name.className = "name"; name.textContent = `第 ${index + 1} 格`;
+    const status = document.createElement("div"); status.className = "state"; status.textContent = `状态：${info.label}`;
+    const progress = document.createElement("div"); progress.className = "progress";
+    const waterTrack = document.createElement("div"); waterTrack.className = "water-track"; waterTrack.setAttribute("aria-hidden", "true");
+    const waterFill = document.createElement("div"); waterFill.className = "water-fill"; waterFill.style.width = "0%"; waterTrack.appendChild(waterFill);
+    const hint = document.createElement("div"); hint.className = "action-hint";
+    if (state === "growing") {
+      const phase = getPlotPhase(plotData, now);
+      const remaining = getStageRemainingSeconds(plotData, now);
+      const remainingLabel = formatRemainingTime(remaining);
+      progress.textContent = phase === "waiting-water"
+        ? `⏳ 等待浇水 · 💧 ${plotData.waterCount}/${plotData.requiredWater}`
+        : `💧 ${plotData.waterCount}/${plotData.requiredWater} · ${phase === "final-growing" ? `最后成熟还需 ${remainingLabel}` : `本阶段还需 ${remainingLabel}`}`;
+      waterFill.style.width = `${Math.min(100, (plotData.waterCount / plotData.requiredWater) * 100)}%`;
+      if (phase === "growing") { hint.textContent = `⏳ 生长中... 还需 ${remainingLabel}`; plot.classList.add("counting"); }
+      else if (phase === "waiting-water") { hint.textContent = `💧 点击浇水 (${plotData.waterCount}/${plotData.requiredWater})`; plot.classList.add("waiting"); }
+      else { hint.textContent = `⏳ 等待最后成熟... 还需 ${remainingLabel}`; plot.classList.add("counting"); }
+    } else if (state === "ready") {
+      progress.textContent = `💧 ${plotData.waterCount}/${plotData.requiredWater} · 已成熟`;
+      hint.textContent = plotData.ownerId === currentUserId ? "🧺 点击收获" : "🌻 已成熟 · 等待主人收获";
+    } else { progress.style.display = "none"; hint.textContent = "🌰 点击播种"; }
+    plot.setAttribute("role", "button"); plot.setAttribute("tabindex", "0");
+    plot.setAttribute("aria-label", `第 ${index + 1} 格：${info.label}，${hint.textContent}`);
+    plot.addEventListener("click", () => operatePlot(index));
+    plot.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); operatePlot(index); } });
+    if (state !== "growing") waterTrack.style.display = "none";
+    plot.append(emoji, name, status, progress, waterTrack, hint); field.appendChild(plot);
+  });
+  document.getElementById("harvest-count").textContent = harvestCount;
+  document.getElementById("planted-count").textContent = plots.filter(p => p.state !== "empty").length;
+  document.getElementById("ready-count").textContent = plots.filter(p => effectiveState(p, now) === "ready").length;
+  updateClaimQuotaDisplay();
+}
+
+function normalizeCloudPlots(raw) {
+  const arr = [];
+  for (let i = 0; i < 9; i++) arr.push(normalizePlot(raw && raw[i]));
+  return arr;
+}
+function describeFirebaseError(error) {
+  const code = String(error && error.code || "").toUpperCase();
+  const detail = String(error && error.message || error || "未知错误");
+  if (code.includes("PERMISSION_DENIED") || code.includes("PERMISSIONDENIED") || /permission.?denied/i.test(detail)) {
+    return "权限被拒绝，请检查 Firebase Rules（Realtime Database Rules）是否允许读取 rooms/group_farm。";
+  }
+  if (code.includes("NETWORK") || /network|timeout|timed out|unavailable|断开|超时/i.test(detail)) {
+    return `Firebase 网络连接异常（${code || "NETWORK_ERROR"}）：${detail}`;
+  }
+  return `Firebase 读取失败${code ? `（${code}）` : ""}：${detail}`;
+}
+function handleFirebaseError(context, error) {
+  // 保留完整错误对象，方便在浏览器开发者工具中查看 code、message 和堆栈。
+  console.error(`[Firebase] ${context}`, error);
+  setMessage(describeFirebaseError(error));
+}
+function buildStandardRoomData(current) {
+  const data = current && typeof current === "object" ? current : {};
+  const existingPlots = data.plots && typeof data.plots === "object" ? data.plots : {};
+  const standardPlots = [];
+  for (let i = 0; i < 9; i++) {
+    const existing = existingPlots[i];
+    standardPlots.push(existing && typeof existing === "object" ? existing : createEmptyPlot());
+  }
+  return {
+    ...data,
+    plots: standardPlots,
+    harvestCount: Number(data.harvestCount) || 0,
+    totalTreasures: Number(data.totalTreasures) || 0,
+    remainingTreasures: Number(data.remainingTreasures) || 0,
+    canBuryTreasures: !!data.canBuryTreasures,
+    logs: data.logs && typeof data.logs === "object" ? data.logs : {},
+    treasures: data.treasures && typeof data.treasures === "object" ? data.treasures : {}
+  };
+}
+function startCloudSync() {
+  if (!database) {
+    const error = new Error("Firebase SDK 未加载或 Firebase 初始化失败，请检查 SDK 网络请求和 firebaseConfig。");
+    error.code = "FIREBASE_INITIALIZATION_FAILED";
+    handleFirebaseError("初始化失败", error);
+    return;
+  }
+  if (roomListenerAttached) return;
+  roomRef = database.ref(ROOM_PATH);
+  setupPresence();
+  attachSocialListeners();
+  database.ref(".info/serverTimeOffset").on("value", snap => {
+    serverTimeOffset = Number(snap.val()) || 0;
+    render();
+  }, error => handleFirebaseError("服务器时间偏移监听失败", error));
+
+  // 每次进入/刷新都检查共享节点：节点为 null、空对象或缺少地块时补齐标准结构。
+  // 使用 transaction 避免多人同时首次进入时互相覆盖已有数据。
+  // 本次经所有者授权的全体玩家身份重置：只在共享标记不匹配时执行一次。
+  // 首位进入新版本的玩家会原子地清空旧农场记录并写入标记；其他玩家不会重复清理。
+  roomRef.transaction(current => {
+    const data = buildStandardRoomData(current);
+    if (data.identityResetEpoch === IDENTITY_RESET_EPOCH) return data;
+    data.identityResetEpoch = IDENTITY_RESET_EPOCH;
+    data.plots = Array.from({ length: 9 }, createEmptyPlot);
+    data.logs = {};
+    data.treasures = {};
+    data.harvestCount = 0;
+    data.totalTreasures = 0;
+    data.remainingTreasures = 0;
+    data.canBuryTreasures = false;
+    return data;
+  }, (error, committed, snapshot) => {
+    if (error) handleFirebaseError("玩家身份重置/共享农场初始化失败", error);
+    else if (committed) console.info("[Firebase] 本次一次性身份重置已完成。", snapshot && snapshot.val());
+  }, false);
+
+  roomRef.on("value", snapshot => {
+    const rawData = snapshot.val();
+    // 初始化事务尚未提交时，先维持本地九块空地，不把 null 传入渲染逻辑。
+    const data = rawData && typeof rawData === "object" ? rawData : buildStandardRoomData(null);
+    plots = normalizeCloudPlots(data.plots || {});
+    harvestCount = Number(data.harvestCount) || 0;
+    totalTreasures = Number(data.totalTreasures) || 0;
+    remainingTreasures = Number(data.remainingTreasures) || 0;
+    canBuryTreasures = !!data.canBuryTreasures;
+    logs = getLogArray(data.logs || {});
+    treasures = data.treasures && typeof data.treasures === "object"
+      ? Object.entries(data.treasures).map(([key, item]) => ({ ...item, key, opened: !!item.opened }))
+      : [];
+    renderActivity();
+    if (logsOverlay.getAttribute("aria-hidden") === "false") renderFullLogs();
+    render();
+  }, error => {
+    handleFirebaseError("rooms/group_farm 的 value 监听失败", error);
+  });
+  roomListenerAttached = true;
+}
+
+function showQuotaAlert() {
+  document.querySelector(".quota-alert-icon").textContent = "🌱";
+  document.getElementById("quota-alert-title").textContent = "播种次数已用完";
+  quotaAlertOverlay.querySelector("p").innerHTML = "你的播种次数已用完。<br>每成功收获一株作物，即可返还 1 次播种次数。";
+  quotaAlertOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open"); quotaAlertClose.focus();
+}
+function showPlotLimitAlert() {
+  document.querySelector(".quota-alert-icon").textContent = "🌾";
+  document.getElementById("quota-alert-title").textContent = "土地数量已达上限";
+  quotaAlertOverlay.querySelector("p").innerHTML = "每位玩家最多只能同时拥有 3 块土地。<br>请先收获一块土地，再来播种新的土地吧！";
+  quotaAlertOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open"); quotaAlertClose.focus();
+}
+function showCannotHarvestAlert(ownerName) {
+  document.querySelector(".quota-alert-icon").textContent = "🔒";
+  document.getElementById("quota-alert-title").textContent = "不能收获他人的土地";
+  const safeOwnerName = String(ownerName || "其他玩家").replace(/[&<>"']/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"}[ch]));
+  quotaAlertOverlay.querySelector("p").innerHTML = `这是 ${safeOwnerName} 的土地。<br>你可以帮忙浇水，但只有土地的主人才能收获哦！`;
+  quotaAlertOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open"); quotaAlertClose.focus();
+}
+function closeQuotaAlert() { quotaAlertOverlay.setAttribute("aria-hidden", "true"); document.body.classList.remove("modal-open"); }
+quotaAlertClose.addEventListener("click", closeQuotaAlert);
+quotaAlertOverlay.addEventListener("click", e => { if (e.target === quotaAlertOverlay) closeQuotaAlert(); });
+
+async function operatePlot(index) {
+  if (!roomRef) { setMessage("共享农场尚未连接，请稍候或刷新页面。"); return; }
+  bouncePlotIndex = index;
+  render(); // 立即播放一次点击反馈，不等待 Firebase 返回。
+  const plotRef = roomRef.child(`plots/${index}`);
+  const localPlot = plots[index];
+  const localPhase = getPlotPhase(localPlot);
+
+  if (localPlot.state === "empty") {
+    if (localPlot.ownerId && localPlot.ownerId !== currentUserId) { setMessage(`这是 ${localPlot.ownerName || "其他玩家"} 的土地，不能在这里播种。`); return; }
+    if (!nickname) { setMessage("请先输入昵称并进入农田，再开始播种哦。"); return; }
+    const myOwnedPlots = plots.filter(p => p.ownerId === currentUserId).length;
+    if (myOwnedPlots >= 3) { setMessage("每位玩家最多只能同时拥有 3 块土地。请先收获其中一块，再播种新的土地。🌱"); showPlotLimitAlert(); return; }
+    if (claimData.remaining <= 0) { setMessage("你的播种次数已用完，等待恢复吧"); showQuotaAlert(); return; }
+    try {
+      // 在整个共享农场节点上执行事务，确保并发播种也无法绕过每人最多 3 块土地的限制。
+      const result = await roomRef.transaction(current => {
+        const data = buildStandardRoomData(current);
+        const sharedPlots = data.plots || [];
+        const ownedCount = sharedPlots.reduce((count, raw) => {
+          const p = normalizePlot(raw);
+          return count + (p.ownerId === currentUserId ? 1 : 0);
+        }, 0);
+        const target = normalizePlot(sharedPlots[index]);
+        if (ownedCount >= 3 || target.state !== "empty" || (target.ownerId && target.ownerId !== currentUserId)) return;
+        sharedPlots[index] = {
+          state: "growing", currentStage: 0, stageStartTime: firebase.database.ServerValue.TIMESTAMP,
+          waterCount: 0, requiredWater: CONFIG.requiredWater,
+          plantedAt: firebase.database.ServerValue.TIMESTAMP, lastWateredAt: null,
+          ownerId: currentUserId, ownerName: nickname
+        };
+        data.plots = sharedPlots;
+        return data;
+      });
+      if (!result.committed) {
+        const latestData = result.snapshot && result.snapshot.val();
+        const latestPlots = latestData && latestData.plots ? latestData.plots : [];
+        const ownedCount = latestPlots.reduce((count, raw) =>
+          count + (normalizePlot(raw).ownerId === currentUserId ? 1 : 0), 0);
+        if (ownedCount >= 3) { setMessage("每位玩家最多只能同时拥有 3 块土地。请先收获其中一块，再播种新的土地。🌱"); showPlotLimitAlert(); }
+        else setMessage("这块土地刚刚被其他玩家占用了，请选择另一块空地。🌱");
+        return;
+      }
+      claimData.remaining = Math.max(0, claimData.remaining - 1); saveClaimData();
+      setMessage(`第 ${index + 1} 块田播种成功！你目前拥有 ${Math.min(3, (result.snapshot.val().plots || []).filter(raw => normalizePlot(raw).ownerId === currentUserId).length)} 块土地。🌱`);
+      await addActivity("进行了播种*1");
+    } catch (error) { console.error(error); setMessage("播种暂时失败，请检查网络后重试。"); }
+    return;
+  }
+
+  if (localPhase === "growing" || localPhase === "waiting-water" || localPhase === "final-growing") {
+    let didWater = false;
+    try {
+      const result = await plotRef.transaction(current => {
+        const p = normalizePlot(current);
+        if (p.state === "empty" || p.currentStage >= CONFIG.requiredWater) return;
+        const phase = getPlotPhase(p, serverNow());
+        if (phase !== "waiting-water") return;
+        return {
+          ...p, state: "growing", currentStage: p.currentStage + 1,
+          waterCount: Math.min(CONFIG.requiredWater, p.waterCount + 1),
+          stageStartTime: firebase.database.ServerValue.TIMESTAMP,
+          lastWateredAt: firebase.database.ServerValue.TIMESTAMP,
+          requiredWater: CONFIG.requiredWater
+        };
+      });
+      didWater = result.committed;
+      if (didWater) {
+        const fresh = normalizePlot(result.snapshot.val());
+        setMessage(fresh.currentStage >= CONFIG.requiredWater
+          ? `第 ${index + 1} 块田最后一次浇水成功！进入最后成熟倒计时。💧`
+          : `第 ${index + 1} 块田浇水成功（${fresh.waterCount}/${CONFIG.requiredWater}），下一阶段开始计时。💧`);
+        const helpedAnotherPlayer = fresh.ownerId && fresh.ownerId !== currentUserId;
+        await addActivity(helpedAnotherPlayer
+          ? `帮${fresh.ownerName || "其他玩家"}浇水*1`
+          : "进行了浇水*1");
+      } else {
+        const current = plots[index];
+        const phase = getPlotPhase(current);
+        if (phase === "growing") setMessage(`第 ${index + 1} 块田还在生长，请再等 ${formatRemainingTime(getStageRemainingSeconds(current))} 后浇水。⏳`);
+        else if (phase === "final-growing") setMessage(`第 ${index + 1} 块田已经浇足水，最后成熟还需 ${formatRemainingTime(getStageRemainingSeconds(current))}。⏳`);
+        else if (phase === "ready") setMessage("作物已经成熟，请由土地主人收获。🌻");
+        else setMessage("这块田的状态刚刚发生变化，请稍候再试。");
+      }
+    } catch (error) { console.error(error); setMessage("浇水暂时失败，请检查网络后重试。"); }
+    return;
+  }
+
+  if (localPhase === "ready") {
+    if (localPlot.ownerId !== currentUserId) {
+      setMessage(`这是 ${localPlot.ownerName || "其他玩家"} 的土地，你可以帮忙浇水，但只有土地主人才能收获。`);
+      showCannotHarvestAlert(localPlot.ownerName);
+      return;
+    }
+    try {
+      const result = await plotRef.transaction(current => {
+        const p = normalizePlot(current);
+        if (p.state === "empty" || p.ownerId !== currentUserId || getPlotPhase(p, serverNow()) !== "ready") return;
+        return createEmptyPlot();
+      });
+      if (!result.committed) { setMessage("作物状态刚刚发生变化，请刷新后再试。"); return; }
+      // 只有成功完成收获事务后才返还一次额度；额度最多不超过 3 次。
+      refundSeedQuotaAfterHarvest();
+      await roomRef.child("harvestCount").transaction(v => (Number(v) || 0) + 1);
+      try {
+        await incrementPlayerHarvestCount();
+      } catch (playerStatsError) {
+        // 农田收获已经成功，不回滚土地；单独记录玩家统计写入失败，避免误报收获失败。
+        handleFirebaseError("玩家累计收获更新失败", playerStatsError);
+      }
+      const treasure = treasures.filter(t => Number(t.index) === index && !t.opened).sort((a,b) => (Number(b.createdAt)||0) - (Number(a.createdAt)||0))[0];
+      if (treasure) {
+        const treasureResult = await roomRef.child(`treasures/${treasure.key}`).transaction(current => {
+          if (!current || current.opened) return;
+          return { ...current, opened: true, openedAt: firebase.database.ServerValue.TIMESTAMP, openedBy: nickname };
+        });
+        if (treasureResult.committed) {
+          const remainingResult = await roomRef.child("remainingTreasures").transaction(v => Math.max(0, (Number(v) || 0) - 1));
+          const nextRemaining = Math.max(0, Number(remainingResult.snapshot.val()) || 0);
+          await roomRef.child("logs").push().set({
+            type: "treasure", nickname, remaining: nextRemaining, total: totalTreasures,
+            timestamp: firebase.database.ServerValue.TIMESTAMP
+          });
+          showTreasureReward(treasure.content);
+          setMessage(`第 ${index + 1} 块田收获成功并返还 1 次播种次数，竟然挖到了神秘宝藏！✨`);
+        } else {
+          setMessage(`第 ${index + 1} 块田收获成功，已返还 1 次播种次数！🎉`);
+          await addActivity("进行了收获*1");
+        }
+      } else {
+        setMessage(`收获成功！第 ${index + 1} 块田已变为空地，土地所有权已解除。已返还 1 次播种次数。🎉`);
+        await addActivity("进行了收获*1");
+      }
+    } catch (error) { console.error(error); setMessage("收获暂时失败，请检查网络后重试。"); }
+  }
+}
+
+function openBuryModal() {
+  treasureGrid.innerHTML = "";
+  for (let i = 0; i < 9; i++) {
+    const existing = treasures.filter(item => Number(item.index) === i && !item.opened).sort((a,b) => (Number(b.createdAt)||0) - (Number(a.createdAt)||0))[0];
+    const card = document.createElement("div"); card.className = "treasure-slot";
+    const label = document.createElement("label");
+    const check = document.createElement("input"); check.type = "checkbox"; check.dataset.index = i;
+    const text = document.createElement("span");
+    const stateText = effectiveState(plots[i]) === "empty" ? "空地" : effectiveState(plots[i]) === "ready" ? "成熟" : "生长中";
+    text.textContent = `第 ${i + 1} 格 · ${stateText}`; label.append(check, text);
+    const area = document.createElement("textarea"); area.dataset.index = i; area.placeholder = "填写文字、链接或图片 URL"; area.disabled = true;
+    if (existing) area.value = existing.content || "";
+    check.addEventListener("change", () => { area.disabled = !check.checked; });
+    card.append(label, area); treasureGrid.appendChild(card);
+  }
+  document.getElementById("treasure-error").textContent = "";
+  buryOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open");
+}
+function closeBuryModal() { buryOverlay.setAttribute("aria-hidden", "true"); document.body.classList.remove("modal-open"); }
+async function confirmBuryTreasures() {
+  if (!roomRef) return;
+  const selected = [...treasureGrid.querySelectorAll('input[type="checkbox"]:checked')];
+  const next = selected.map(check => ({ index: Number(check.dataset.index), content: treasureGrid.querySelector(`textarea[data-index="${check.dataset.index}"]`).value.trim() }));
+  const error = document.getElementById("treasure-error");
+  if (!next.length) { error.textContent = "请至少选择一个格子埋藏宝箱。"; return; }
+  if (next.some(item => !item.content)) { error.textContent = "每个选中的宝箱都需要填写宝藏内容。"; return; }
+  const conflicts = next.filter(item => treasures.some(old => Number(old.index) === item.index && !old.opened));
+  if (conflicts.length && !window.confirm("该地块已有宝藏，是否覆盖？")) return;
+  try {
+    let newlyBuried = 0;
+    for (const item of next) {
+      const old = treasures.filter(t => Number(t.index) === item.index && !t.opened);
+      if (old.length) {
+        for (const previous of old) await roomRef.child(`treasures/${previous.key}`).update({ opened: true, replacedAt: firebase.database.ServerValue.TIMESTAMP });
+      } else newlyBuried++;
+      // 每份新宝藏都用 push 追加，绝不覆盖整个 treasures 集合。
+      await roomRef.child("treasures").push().set({ index: item.index, content: item.content, opened: false, createdAt: firebase.database.ServerValue.TIMESTAMP, createdBy: nickname });
+    }
+    if (newlyBuried) {
+      await roomRef.child("totalTreasures").transaction(v => (Number(v) || 0) + newlyBuried);
+      await roomRef.child("remainingTreasures").transaction(v => (Number(v) || 0) + newlyBuried);
+    }
+    await roomRef.child("canBuryTreasures").set(true);
+    closeBuryModal();
+    setMessage(newlyBuried ? `宝藏配置完成！新增 ${newlyBuried} 个宝箱，覆盖 ${conflicts.length} 个已有宝箱。🎁` : `宝藏内容已更新，覆盖 ${conflicts.length} 个已有宝箱。🎁`);
+  } catch (e) { console.error(e); error.textContent = "宝藏保存失败，请检查网络和数据库权限后重试。"; }
+}
+function showTreasureReward(content) {
+  const box = document.getElementById("treasure-content"); box.innerHTML = "";
+  const trimmed = String(content || "").trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    const img = document.createElement("img"); img.src = trimmed; img.alt = "宝藏图片"; img.referrerPolicy = "no-referrer";
+    img.onerror = () => { box.innerHTML = ""; const a = document.createElement("a"); a.href = trimmed; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "打开这份宝藏链接 ↗"; box.appendChild(a); };
+    box.appendChild(img);
+  } else box.textContent = trimmed;
+  treasureRewardOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open");
+}
+function closeTreasureReward() { treasureRewardOverlay.setAttribute("aria-hidden", "true"); document.body.classList.remove("modal-open"); }
+document.getElementById("bury-cancel").addEventListener("click", closeBuryModal);
+document.getElementById("bury-confirm").addEventListener("click", confirmBuryTreasures);
+buryOverlay.addEventListener("click", e => { if (e.target === buryOverlay) closeBuryModal(); });
+document.getElementById("treasure-reward-close").addEventListener("click", closeTreasureReward);
+treasureRewardOverlay.addEventListener("click", e => { if (e.target === treasureRewardOverlay) closeTreasureReward(); });
+
+function openResetLock() {
+  resetPasswordInput.value = ""; resetPasswordError.textContent = "";
+  resetLockOverlay.setAttribute("aria-hidden", "false"); document.body.classList.add("reset-lock-open");
+  setTimeout(() => resetPasswordInput.focus(), 30);
+}
+function closeResetLock() {
+  resetLockOverlay.setAttribute("aria-hidden", "true"); document.body.classList.remove("reset-lock-open");
+  resetPasswordInput.value = ""; resetPasswordError.textContent = "";
+}
+function verifyResetPassword() {
+  const entered = resetPasswordInput.value.trim(); resetPasswordError.textContent = "";
+  if (entered !== RESET_PASSWORD) {
+    resetPasswordError.textContent = entered ? "密码不正确，请检查后重新输入。" : "请输入管理密码后再继续。";
+    resetPasswordInput.focus(); resetPasswordInput.select(); return;
+  }
+  closeResetLock(); openFarmAdminMenu();
+}
+function openFarmAdminMenu() {
+  farmAdminOverlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("modal-open");
+}
+function closeFarmAdminMenu() {
+  farmAdminOverlay.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open");
+}
+document.getElementById("admin-bury").addEventListener("click", () => { closeFarmAdminMenu(); openBuryModal(); });
+
+// 清理农田只重置土地和宝箱，不删除玩家身份、排行榜、在线状态或历史动态。
+async function clearFarmLand() {
+  if (!roomRef) { setMessage("农场尚未连接，暂时无法清理土地。"); return; }
+  const confirmed = window.confirm(
+    "确定要清除全部农田吗？\n\n九块土地将恢复为空地，所有种植状态、种子和宝箱（包括已开启宝箱记录）都会清除。\n\n玩家身份、累计收获排行榜、在线状态和历史动态将保留。此操作无法撤销。"
+  );
+  if (!confirmed) return;
+  const button = document.getElementById("admin-clear");
+  button.disabled = true;
+  try {
+    const result = await roomRef.transaction(current => {
+      if (!current || typeof current !== "object") return;
+      return {
+        ...current,
+        plots: Array.from({ length: 9 }, createEmptyPlot),
+        treasures: {},
+        totalTreasures: 0,
+        remainingTreasures: 0,
+        canBuryTreasures: false
+      };
+    });
+    if (!result.committed) throw new Error("清理事务未提交，农场数据可能已变化，请重试。");
+    closeFarmAdminMenu();
+    setMessage("农田已恢复为九块空地，所有种子和宝箱已清除。玩家资料、排行榜与历史动态均已保留。🌱");
+  } catch (error) {
+    console.error("[Farm] 清理农田失败", error);
+    setMessage(`清理农田失败：${describeFirebaseError(error)}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+document.getElementById("admin-clear").addEventListener("click", clearFarmLand);
+document.getElementById("admin-close").addEventListener("click", closeFarmAdminMenu);
+farmAdminOverlay.addEventListener("click", e => { if (e.target === farmAdminOverlay) closeFarmAdminMenu(); });
+document.getElementById("reset-button").addEventListener("click", openResetLock);
+document.getElementById("reset-lock-cancel").addEventListener("click", closeResetLock);
+document.getElementById("reset-lock-confirm").addEventListener("click", verifyResetPassword);
+document.getElementById("reset-password-form").addEventListener("submit", e => { e.preventDefault(); verifyResetPassword(); });
+resetPasswordInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); verifyResetPassword(); } });
+resetLockOverlay.addEventListener("click", e => { if (e.target === resetLockOverlay) closeResetLock(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (logsOverlay.getAttribute("aria-hidden") === "false") closeLogsModal();
+    if (leaderboardOverlay.getAttribute("aria-hidden") === "false") closeLeaderboard();
+    if (resetLockOverlay.getAttribute("aria-hidden") === "false") closeResetLock();
+  }
+});
+
+function enterGarden(event) {
+  if (event) event.preventDefault();
+  const value = nicknameInput.value.trim().replace(/\s+/g, " ");
+  if (!value) { nicknameInput.focus(); return; }
+  nickname = value.slice(0, 16);
+  localStorage.setItem(NICKNAME_KEY, nickname);
+  updatePlayerDisplay();
+  nicknameOverlay.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("nickname-required");
+  gameShell.style.display = "block";
+  setMessage(`欢迎来到我们的农场，${nickname}！和大家一起照料作物吧。🌱`);
+  startCloudSync();
+}
+document.getElementById("nickname-form").addEventListener("submit", enterGarden);
+document.getElementById("enter-garden-button").addEventListener("click", enterGarden);
+
+// 进入游戏后每秒只刷新倒计时显示；阶段时间均使用云端服务器时间戳。
+updatePlayerDisplay();
+updateClaimQuotaDisplay();
+if (nickname) {
+  nicknameInput.value = nickname;
+  nicknameOverlay.setAttribute("aria-hidden", "true");
+  gameShell.style.display = "block";
+  document.body.classList.remove("nickname-required");
+  startCloudSync();
+} else {
+  nicknameOverlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("nickname-required");
+  gameShell.style.display = "none";
+}
+setInterval(() => { if (gameShell.style.display !== "none" && roomListenerAttached) render(); }, 1000);
+
+  </script>
+
+
+</body>
+</html>
